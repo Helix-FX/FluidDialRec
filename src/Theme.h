@@ -21,7 +21,7 @@ namespace theme {
     constexpr uint16_t ACCENT     = rgb565(0, 219, 170);    // teal: selection
     constexpr uint16_t ACCENT_DK  = rgb565(0, 73, 85);      // teal tint: selected row
     constexpr uint16_t HILITE     = rgb565(255, 182, 0);    // amber: active digit
-    constexpr uint16_t OK         = rgb565(73, 219, 85);
+    constexpr uint16_t GOOD       = rgb565(73, 219, 85);
     constexpr uint16_t WARN       = rgb565(255, 182, 0);
     constexpr uint16_t ERR        = rgb565(255, 73, 85);
 }

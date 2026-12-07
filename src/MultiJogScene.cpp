@@ -310,7 +310,7 @@ public:
     void drawTopBar() {
         using namespace theme;
         const char* st = my_state_string;
-        int stcolor = (state == Idle) ? OK : (state == Alarm ? ERR : WARN);
+        int stcolor = (state == Idle) ? GOOD : (state == Alarm ? ERR : WARN);
         text(st, 28, BAR_H / 2, stcolor, TINY, middle_left);   // leave room for WiFi bars
         text(_dynamic_mode ? "Dynamic" : "Precise", 128, BAR_H / 2, MUTED, TINY, middle_center);
         std::string st_txt(step_label(_dist_index[first_selected()]));
