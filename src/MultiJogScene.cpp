@@ -44,10 +44,10 @@ void jog_toggle_mode();
 // the green button toggles between the two jogging behaviors
 #ifndef USE_M5
 static const char* jog_help_lines[] = {
-    "Top/Bottom: pick axis",
-    "Left/Right: set digit",
-    "Red/Grn: hold to jog",
-    "Dial: zero   Swipe: exit",
+    "Tap row or axis: select",
+    "Hold axis: multi-select",
+    "Tap step: set step size",
+    "Dial: zero   Red: back",
     NULL,
 };
 #endif
@@ -255,6 +255,191 @@ public:
         centered_text("Help", cy + 4, BLACK, MEDIUM);
     }
 
+#ifndef USE_M5
+    // ---------------- CYD layout (240x240 canvas, legends at y=228) ----------------
+    // Top bar | DRO list | axis buttons | step buttons | button legends
+    static const int BAR_H    = 24;
+    static const int DRO_Y    = 30;
+    static const int AXIS_Y   = 144;
+    static const int AXIS_H   = 30;
+    static const int STEP_Y   = 182;
+    static const int STEP_H   = 26;
+    static const int MARGIN   = 8;
+    static const int N_STEPS  = 4;
+
+    int dro_row_h() { return num_axes() <= 3 ? 36 : (num_axes() == 4 ? 27 : 22); }
+    int step_index(int i) {  // step buttons show 10^-2 .. 10^1 (mm) resp. 10^-3 .. 10^0 (inch)
+        int idx = num_digits() - 2 + i;
+        if (idx < min_index()) idx = min_index();
+        if (idx > max_index()) idx = max_index();
+        return idx;
+    }
+    const char* step_label(int idx) {
+        switch (idx - num_digits()) {
+            case -4: return ".0001";
+            case -3: return ".001";
+            case -2: return "0.01";
+            case -1: return "0.1";
+            case 0: return "1";
+            case 1: return "10";
+            case 2: return "100";
+            default: return "?";
+        }
+    }
+    int first_selected() {
+        for (int a = 0; a < num_axes(); a++) {
+            if (selected(a)) return a;
+        }
+        return 0;
+    }
+    void select_only(int axis) {
+        unselect_all();
+        select(axis);
+    }
+    void set_selected_dist(int idx) {
+        for (int a = 0; a < num_axes(); a++) {
+            if (selected(a)) set_dist_index(a, idx);
+        }
+    }
+    int button_w(int n) { return (240 - 2 * MARGIN - (n - 1) * 6) / n; }
+    int button_x(int i, int n) { return MARGIN + i * (button_w(n) + 6); }
+
+    void drawTopBar() {
+        canvas.fillRect(0, 0, 240, BAR_H, NAVY);
+        const char* st = my_state_string;
+        int stcolor = (state == Idle) ? GREEN : (state == Alarm ? RED : YELLOW);
+        text(st, MARGIN, BAR_H / 2, stcolor, TINY, middle_left);
+        text(_dynamic_mode ? "Dyn" : "Prec", 120, BAR_H / 2, LIGHTGREY, TINY, middle_center);
+        std::string st_txt(step_label(_dist_index[first_selected()]));
+        st_txt += inInches ? " in" : " mm";
+        text(st_txt.c_str(), 240 - MARGIN, BAR_H / 2, YELLOW, TINY, middle_right);
+    }
+
+    void drawDROs() {
+        int n  = num_axes();
+        int rh = dro_row_h();
+        fontnum_t font = (n <= 3) ? MEDIUM : SMALL;
+        for (int axis = 0; axis < n; axis++) {
+            int y = DRO_Y + axis * rh;
+            if (selected(axis)) {
+                canvas.fillRoundRect(MARGIN - 4, y, 240 - 2 * (MARGIN - 4), rh - 3, 6, TFT_DARKGREEN);
+            }
+            DRO dro(MARGIN, y, 240 - 2 * MARGIN, rh - 3, font, rh);
+            dro.draw(axis, _dist_index[axis], selected(axis));
+        }
+    }
+
+    void drawAxisButtons() {
+        int n = num_axes();
+        for (int i = 0; i < n; i++) {
+            bool sel = selected(i);
+            int  x   = button_x(i, n);
+            canvas.fillRoundRect(x, AXIS_Y, button_w(n), AXIS_H, 6, sel ? GREEN : DARKGREY);
+            text(axisNumToCStr(i), x + button_w(n) / 2, AXIS_Y + AXIS_H / 2 + 1, sel ? BLACK : WHITE, SMALL, middle_center);
+        }
+    }
+
+    void drawStepButtons() {
+        int cur = _dist_index[first_selected()];
+        for (int i = 0; i < N_STEPS; i++) {
+            int  idx = step_index(i);
+            bool sel = (idx == cur);
+            int  x   = button_x(i, N_STEPS);
+            if (sel) {
+                canvas.fillRoundRect(x, STEP_Y, button_w(N_STEPS), STEP_H, 6, BLUE);
+            } else {
+                canvas.drawRoundRect(x, STEP_Y, button_w(N_STEPS), STEP_H, 6, BLUE);
+            }
+            text(step_label(idx), x + button_w(N_STEPS) / 2, STEP_Y + STEP_H / 2 + 1, WHITE, TINY, middle_center);
+        }
+    }
+
+    void reDisplay() {
+        if (state != Jog && _cancelling) {
+            _cancelling = false;
+        }
+        drawBackground(BLACK);
+        drawTopBar();
+        if (_cancelling || _cancel_held) {
+            centered_text("Jog canceled", 110, RED, MEDIUM);
+        } else {
+            drawDROs();
+            drawAxisButtons();
+            drawStepButtons();
+        }
+        if (state == Jog) {
+            drawButtonLegends("Stop", "", "");
+        } else {
+            std::string zero("Zero ");
+            for (int axis = 0; axis < num_axes(); axis++) {
+                if (selected(axis)) zero += axisNumToChar(axis);
+            }
+            drawButtonLegends("Back", "Mode", zero.c_str());
+        }
+        refreshDisplay();
+    }
+
+    void onTouchClick() {
+        if (state == Jog || _cancelling || _cancel_held) {
+            return;
+        }
+        int x = touchX, y = touchY;
+        if (y < BAR_H) {  // top bar: jog mode / help
+            push_scene(&jogHelpScene);
+            return;
+        }
+        int n = num_axes();
+        if (y >= DRO_Y && y < DRO_Y + n * dro_row_h()) {  // tap a coordinate row
+            select_only((y - DRO_Y) / dro_row_h());
+            reDisplay();
+            return;
+        }
+        if (y >= AXIS_Y && y < AXIS_Y + AXIS_H) {
+            int i = (x - MARGIN) / (button_w(n) + 6);
+            if (i >= 0 && i < n) {
+                select_only(i);
+                reDisplay();
+            }
+            return;
+        }
+        if (y >= STEP_Y - 4 && y < STEP_Y + STEP_H + 4) {
+            int i = (x - MARGIN) / (button_w(N_STEPS) + 6);
+            if (i >= 0 && i < N_STEPS) {
+                set_selected_dist(step_index(i));
+                reDisplay();
+            }
+            return;
+        }
+    }
+    void onTouchHold() {
+        // Hold an axis button to add/remove it from a multi-axis selection
+        int n = num_axes();
+        if (touchY >= AXIS_Y && touchY < AXIS_Y + AXIS_H) {
+            int axis = (touchX - MARGIN) / (button_w(n) + 6);
+            if (axis < 0 || axis >= n) return;
+            if (selected(axis) && !only(axis)) {
+                unselect(axis);
+            } else {
+                select(axis);
+            }
+            reDisplay();
+        }
+    }
+    void onRedButtonPress() {
+        if (state == Jog) {
+            cancel_jog();
+            return;
+        }
+        pop_scene();
+    }
+    void onRedButtonRelease() {}
+    void onGreenButtonPress() {
+        if (state == Idle) {
+            push_scene(&jogHelpScene);
+        }
+    }
+    void onGreenButtonRelease() {}
+#else
     void reDisplay() {
         background();
         drawJogBg();
@@ -296,6 +481,7 @@ public:
         }
         refreshDisplay();
     }
+#endif
     void zero_axes() {
         std::string cmd = "G10L20P0";
         for (int axis = 0; axis < num_axes(); axis++) {
@@ -450,6 +636,7 @@ public:
         reDisplay();
     }
 
+#ifdef USE_M5
     void onTouchClick() {
         if (state == Jog || _cancelling || _cancel_held) {
             return;
@@ -511,6 +698,7 @@ public:
         }
 #endif
     }
+#endif
 
     void onRightFlick() override {
         activate_scene(&fileSelectScene);
@@ -580,6 +768,7 @@ public:
         _continuous = true;
     }
 
+#ifdef USE_M5
     void onGreenButtonPress() {
         if (state == Idle) {
             start_button_jog(false);
@@ -596,6 +785,7 @@ public:
     void onRedButtonRelease() {
         cancel_jog();
     }
+#endif
 
     void service_mpg(bool force = false) {
         if (state == Disconnected) {
