@@ -24,4 +24,20 @@ namespace theme {
     constexpr uint16_t GOOD       = rgb565(73, 219, 85);
     constexpr uint16_t WARN       = rgb565(255, 182, 0);
     constexpr uint16_t ERR        = rgb565(255, 73, 85);
+    constexpr uint16_t GOOD_DK    = rgb565(0, 73, 0);
+    constexpr uint16_t WARN_DK    = rgb565(109, 73, 0);
+    constexpr uint16_t ERR_DK     = rgb565(109, 0, 0);
+    constexpr uint16_t INFO       = rgb565(109, 182, 255);
+    constexpr uint16_t INFO_DK    = rgb565(0, 36, 170);
 }
+
+// Layout of the full-height CYD canvas
+constexpr int CANVAS_W = 240;
+constexpr int CANVAS_H = 320;
+constexpr int BAR_TOP  = 276;   // flat action bar: y 276..319
+constexpr int BAR_HGT  = 44;
+
+// German state label and chip colors for the status bar
+const char* state_label_de();
+void        state_colors(uint16_t& fg, uint16_t& bg);
+void        drawStateChip(int x, int y);

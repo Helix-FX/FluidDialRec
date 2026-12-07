@@ -4,6 +4,17 @@
 #include "Text.h"
 #include <map>
 
+#ifdef USE_LOVYANGFX
+// Latin-1 fonts so German umlauts render on the CYD
+#    include "FontsDE.h"
+const GFXfont* font[] = {
+    &FreeSansBold9pt8b,          // TINY
+    &FreeSansBold12pt8b,         // SMALL
+    &FreeSansBold18pt8b,         // MEDIUM
+    &FreeSansBold24pt8b,         // LARGE
+    &fonts::FreeMonoBold18pt7b,  // MEDIUM_MONO
+};
+#else
 const GFXfont* font[] = {
     // lgfx::v1::IFont* font[] = {
     &fonts::FreeSansBold9pt7b,   // TINY
@@ -12,6 +23,7 @@ const GFXfont* font[] = {
     &fonts::FreeSansBold24pt7b,  // LARGE
     &fonts::FreeMonoBold18pt7b,  // MEDIUM_MONO
 };
+#endif
 
 void text(const char* msg, int x, int y, int color, fontnum_t fontnum, int datum) {
     canvas.setFont(font[fontnum]);

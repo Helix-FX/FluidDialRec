@@ -308,7 +308,12 @@ bool round_display = false;
 
 const int n_buttons      = 3;
 const int button_w       = 80;
+#ifdef CYD_FLAT_BAR
+const int button_h       = 44;   // flat action bar drawn inside the canvas
+const int sprite_h       = 276;  // content height above the bar
+#else
 const int button_h       = 80;
+#endif
 const int button_half_wh = button_w / 2;
 const int sprite_wh      = 240;
 Point     button_wh(button_w, button_h);
@@ -338,6 +343,13 @@ public:
 };
 
 // clang-format off
+#ifdef CYD_FLAT_BAR
+Layout layouts[] = {
+// rotation  sprite_XY        button0_XY
+    { 0,      { 0, 0 },        { 0, sprite_h } }, // 0 deg, bar below
+    { 2,      { 0, 0 },        { 0, sprite_h } }, // 180 deg, bar below
+};
+#else
 Layout layouts[] = {
 // rotation  sprite_XY        button0_XY
     { 0,      { 0, 0 },        { 0, sprite_wh } }, // Buttons below
@@ -349,6 +361,7 @@ Layout layouts[] = {
     { 3,      { button_w, 0 }, { 0, 0 }         }, // Buttons left
     { 3,      { 0, 0 },        { sprite_wh, 0 } }, // Buttons right
 };
+#endif
 int num_layouts = sizeof(layouts)/sizeof(layouts[0]);
 // clang-format on
 
@@ -484,6 +497,11 @@ void init_hardware() {
     choose_board();
 
     nvs_get_i32(hw_nvs, "layout", &layout_num);
+#ifdef CYD_FLAT_BAR
+    if (layout_num >= num_layouts) {  // map old 8-layout numbers: 180 deg -> 1, else 0
+        layout_num = (layout_num == 4 || layout_num == 5) ? 1 : 0;
+    }
+#endif
 
     set_layout(layout_num);
 
@@ -514,6 +532,12 @@ void reinit_fnc_uart() {
 
 int last_locked = -1;
 
+#ifdef CYD_FLAT_BAR
+void refreshDisplay();
+void redrawButtons() {
+    refreshDisplay();  // the action bar is part of the canvas
+}
+#else
 void redrawButtons() {
     bool show = !current_scene || current_scene->showButtons();
     display.startWrite();
@@ -530,6 +554,7 @@ void redrawButtons() {
     }
     display.endWrite();
 }
+#endif
 
 extern const char* git_info;
 

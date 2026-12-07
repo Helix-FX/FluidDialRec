@@ -178,7 +178,11 @@ void init_system() {
 
     // Make an offscreen canvas that can be copied to the screen all at once
     canvas.setColorDepth(8);
+#ifdef CYD_FLAT_BAR
+    canvas.createSprite(240, 320);  // full height: content + action bar
+#else
     canvas.createSprite(240, 240);  // display.width(), display.height());
+#endif
 }
 void resetFlowControl() {
 #ifdef USE_WIFI

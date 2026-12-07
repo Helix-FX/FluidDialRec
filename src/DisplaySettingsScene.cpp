@@ -10,6 +10,12 @@
 #include "System.h"
 #include "SystemScene.h"
 
+#ifdef CYD_FLAT_BAR
+static const char* layout_names[] = {
+    "0 Grad",
+    "180 Grad",
+};
+#else
 static const char* layout_names[] = {
     "0 deg - Btns Bottom",   // rotation 0, buttons below
     "0 deg - Btns Top",      // rotation 0, buttons above
@@ -20,6 +26,7 @@ static const char* layout_names[] = {
     "270 deg - Btns Left",    // rotation 3, buttons left
     "270 deg - Btns Right",   // rotation 3, buttons right
 };
+#endif
 static const int n_layout_names = sizeof(layout_names) / sizeof(layout_names[0]);
 
 void DisplaySettingsScene::onEntry(void* arg) {

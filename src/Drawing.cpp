@@ -5,12 +5,26 @@
 #include "Drawing.h"
 #include "alarm.h"
 #include <map>
+#ifdef CYD_FLAT_BAR
+#    include "Theme.h"
+#    include "Scene.h"
+extern const GFXfont* font[];
+static std::string bar_label[3];  // red, orange(dial), green
+static void        clear_bar_labels() {
+    for (auto& l : bar_label) {
+        l.clear();
+    }
+}
+#endif
 #ifdef USE_WIFI
 #    include "WiFiConnection.h"
 #    include "PeerLink.h"
 #endif
 
 void drawBackground(int color) {
+#ifdef CYD_FLAT_BAR
+    clear_bar_labels();
+#endif
     canvas.fillSprite(color);
 }
 
@@ -256,11 +270,84 @@ static int side_button_line() {
 }
 
 // This shows on the display what the button currently do.
+#ifdef CYD_FLAT_BAR
+void drawButtonLegends(const char* red, const char* green, const char* orange) {
+    bar_label[0] = red ? red : "";
+    bar_label[1] = orange ? orange : "";
+    bar_label[2] = green ? green : "";
+}
+
+// Flat action bar at the bottom of the canvas; the touch areas are the three
+// 80px thirds (see Hardware2432.cpp). The middle (dial) action is the accent.
+static void drawActionBar() {
+    if (current_scene && !current_scene->showButtons()) {
+        return;
+    }
+    using namespace theme;
+    canvas.fillRect(0, BAR_TOP, CANVAS_W, BAR_HGT, BG);
+    canvas.drawFastHLine(0, BAR_TOP, CANVAS_W, SURFACE_HI);
+    for (int i = 0; i < 3; i++) {
+        int x = i * 80;
+        if (i > 0) {
+            canvas.drawFastVLine(x, BAR_TOP + 8, BAR_HGT - 16, SURFACE_HI);
+        }
+        if (bar_label[i].empty()) {
+            continue;
+        }
+        int color = (i == 1) ? HILITE : TEXT;
+        auto_text(bar_label[i], x + 40, BAR_TOP + BAR_HGT / 2 + 1, 76, color, SMALL, middle_center, true, false);
+    }
+}
+
+const char* state_label_de() {
+    switch (state) {
+        case Idle: return "Bereit";
+        case Alarm: return "Alarm";
+        case CheckMode: return "Prüfen";
+        case Homing: return "Referenz";
+        case Cycle: return "Läuft";
+        case Hold: return "Pause";
+        case Jog: return "Jog";
+        case DoorOpen: return "Tür offen";
+        case DoorClosed: return "Tür zu";
+        case GrblSleep: return "Ruhe";
+        case ConfigAlarm: return "Konfig!";
+        case Critical: return "Kritisch";
+        case Disconnected: return "Getrennt";
+        default: return my_state_string;
+    }
+}
+void state_colors(uint16_t& fg, uint16_t& bg) {
+    using namespace theme;
+    switch (state) {
+        case Idle: fg = GOOD; bg = GOOD_DK; break;
+        case Cycle:
+        case Jog:
+        case Homing: fg = INFO; bg = INFO_DK; break;
+        case Hold:
+        case DoorOpen:
+        case DoorClosed:
+        case CheckMode:
+        case GrblSleep: fg = WARN; bg = WARN_DK; break;
+        default: fg = ERR; bg = ERR_DK; break;
+    }
+}
+void drawStateChip(int x, int y) {
+    uint16_t    fg, bg;
+    const char* label = state_label_de();
+    state_colors(fg, bg);
+    canvas.setFont(font[TINY]);
+    int w = canvas.textWidth(label) + 16;
+    canvas.fillRoundRect(x, y - 10, w, 20, 10, bg);
+    text(label, x + w / 2, y + 1, fg, TINY, middle_center);
+}
+#else
 void drawButtonLegends(const char* red, const char* green, const char* orange) {
     text(red, round_display ? 50 : 10, side_button_line(), RED, TINY, middle_left);
     text(green, display_short_side() - (round_display ? 50 : 10), side_button_line(), GREEN, TINY, middle_right);
     centered_text(orange, DIAL_BUTTON_LINE, ORANGE);
 }
+#endif
 
 void putDigit(int& n, int x, int y, int color, fontnum_t font = MEDIUM) {
     char txt[2] = { '\0', '\0' };
@@ -287,7 +374,7 @@ void fancyNumber(pos_t n, int n_decimals, int hl_digit, int x, int y, int text_c
         n *= 10;
     }
 #endif
-    const int char_width = (font == TINY ? 10 : (font == SMALL ? 14 : 20));
+    const int char_width = (font == TINY ? 10 : (font == SMALL ? 14 : (font == LARGE ? 27 : 20)));
 
     int ni = (int)n;
     for (i = 0; i < n_decimals; i++) {
@@ -423,6 +510,9 @@ static void drawWiFiSignalOverlay() {
 #endif
 
 void refreshDisplay() {
+#ifdef CYD_FLAT_BAR
+    drawActionBar();
+#endif
 #ifdef USE_WIFI
     drawWiFiSignalOverlay();
 #endif
