@@ -534,8 +534,10 @@ int last_locked = -1;
 
 #ifdef CYD_FLAT_BAR
 void refreshDisplay();
+void forceActionBarRedraw();
 void redrawButtons() {
-    refreshDisplay();  // the action bar is part of the canvas
+    forceActionBarRedraw();
+    refreshDisplay();
 }
 #else
 void redrawButtons() {

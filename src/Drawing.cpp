@@ -277,26 +277,45 @@ void drawButtonLegends(const char* red, const char* green, const char* orange) {
     bar_label[2] = green ? green : "";
 }
 
-// Flat action bar at the bottom of the canvas; the touch areas are the three
-// 80px thirds (see Hardware2432.cpp). The middle (dial) action is the accent.
+// Flat action bar below the canvas (y 276..319). It is drawn straight to the
+// display, not into the canvas, to keep the canvas buffer small (WiFi needs the
+// heap). It is only redrawn when a label changes or a redraw is forced.
+static std::string bar_drawn[3];
+static bool        bar_force = true;
+void               forceActionBarRedraw() {
+    bar_force = true;
+}
 static void drawActionBar() {
-    if (current_scene && !current_scene->showButtons()) {
+    bool show = !current_scene || current_scene->showButtons();
+    if (!show) {
+        for (auto& l : bar_label) l.clear();
+    }
+    if (!bar_force && bar_drawn[0] == bar_label[0] && bar_drawn[1] == bar_label[1] && bar_drawn[2] == bar_label[2]) {
         return;
     }
+    bar_force = false;
     using namespace theme;
-    canvas.fillRect(0, BAR_TOP, CANVAS_W, BAR_HGT, BG);
-    canvas.drawFastHLine(0, BAR_TOP, CANVAS_W, SURFACE_HI);
+    display.startWrite();
+    display.fillRect(sprite_offset.x, sprite_offset.y + BAR_TOP, CANVAS_W, BAR_HGT, BG);
+    display.drawFastHLine(sprite_offset.x, sprite_offset.y + BAR_TOP, CANVAS_W, SURFACE_HI);
+    display.setTextDatum(middle_center);
     for (int i = 0; i < 3; i++) {
-        int x = i * 80;
+        bar_drawn[i] = bar_label[i];
+        int x = sprite_offset.x + i * 80;
         if (i > 0) {
-            canvas.drawFastVLine(x, BAR_TOP + 8, BAR_HGT - 16, SURFACE_HI);
+            display.drawFastVLine(x, sprite_offset.y + BAR_TOP + 8, BAR_HGT - 16, SURFACE_HI);
         }
         if (bar_label[i].empty()) {
             continue;
         }
-        int color = (i == 1) ? HILITE : TEXT;
-        auto_text(bar_label[i], x + 40, BAR_TOP + BAR_HGT / 2 + 1, 76, color, SMALL, middle_center, true, false);
+        display.setFont(font[SMALL]);
+        if (display.textWidth(bar_label[i].c_str()) > 76) {
+            display.setFont(font[TINY]);
+        }
+        display.setTextColor((i == 1) ? HILITE : TEXT, BG);
+        display.drawString(bar_label[i].c_str(), x + 40, sprite_offset.y + BAR_TOP + BAR_HGT / 2 + 1);
     }
+    display.endWrite();
 }
 
 const char* state_label_de() {
@@ -510,9 +529,6 @@ static void drawWiFiSignalOverlay() {
 #endif
 
 void refreshDisplay() {
-#ifdef CYD_FLAT_BAR
-    drawActionBar();
-#endif
 #ifdef USE_WIFI
     drawWiFiSignalOverlay();
 #endif
@@ -522,6 +538,9 @@ void refreshDisplay() {
     display.startWrite();
     canvas.pushSprite(sprite_offset.x, sprite_offset.y);
     display.endWrite();
+#ifdef CYD_FLAT_BAR
+    drawActionBar();
+#endif
 }
 
 void drawError() {

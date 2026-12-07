@@ -179,7 +179,7 @@ void init_system() {
     // Make an offscreen canvas that can be copied to the screen all at once
     canvas.setColorDepth(8);
 #ifdef CYD_FLAT_BAR
-    canvas.createSprite(240, 320);  // full height: content + action bar
+    canvas.createSprite(240, 276);  // content only; the action bar is drawn straight to the display (saves RAM)
 #else
     canvas.createSprite(240, 240);  // display.width(), display.height());
 #endif
