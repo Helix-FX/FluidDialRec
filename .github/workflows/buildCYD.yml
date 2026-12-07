@@ -1,0 +1,29 @@
+name: Build CYD firmware
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: ${{ runner.os }}-pio-cyd
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO Core
+        run: pip install --upgrade platformio
+      - name: Build cyddial
+        run: pio run -e cyddial && pio run -e cyddial -t buildfs && pio run -e cyddial -t build_merged
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: FluidDial-CYD
+          path: .pio/build/cyddial/*.bin
