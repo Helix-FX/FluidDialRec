@@ -7,6 +7,9 @@
 #include "ConfirmScene.h"
 #include "e4math.h"
 #include "System.h"  // dbg_printf()
+#include "Theme.h"
+
+void fancyNumber(pos_t n, int n_decimals, int hl_digit, int x, int y, int text_color, int hl_text_color, fontnum_t font);
 
 //   Jog tracing — enable with -DJOG_TRACE
 //   flow: 0=Blocking(UART) 1=Timed(ESP-NOW horizon) 2=Window(Telnet ok-count)
@@ -305,52 +308,60 @@ public:
     int button_x(int i, int n) { return MARGIN + i * (button_w(n) + 6); }
 
     void drawTopBar() {
-        canvas.fillRect(0, 0, 240, BAR_H, NAVY);
+        using namespace theme;
         const char* st = my_state_string;
-        int stcolor = (state == Idle) ? GREEN : (state == Alarm ? RED : YELLOW);
-        text(st, MARGIN, BAR_H / 2, stcolor, TINY, middle_left);
-        text(_dynamic_mode ? "Dyn" : "Prec", 120, BAR_H / 2, LIGHTGREY, TINY, middle_center);
+        int stcolor = (state == Idle) ? OK : (state == Alarm ? ERR : WARN);
+        text(st, 28, BAR_H / 2, stcolor, TINY, middle_left);   // leave room for WiFi bars
+        text(_dynamic_mode ? "Dynamic" : "Precise", 128, BAR_H / 2, MUTED, TINY, middle_center);
         std::string st_txt(step_label(_dist_index[first_selected()]));
         st_txt += inInches ? " in" : " mm";
-        text(st_txt.c_str(), 240 - MARGIN, BAR_H / 2, YELLOW, TINY, middle_right);
+        text(st_txt.c_str(), 240 - MARGIN, BAR_H / 2, HILITE, TINY, middle_right);
+        canvas.drawFastHLine(MARGIN, BAR_H, 240 - 2 * MARGIN, SURFACE_HI);
     }
 
     void drawDROs() {
+        using namespace theme;
         int n  = num_axes();
         int rh = dro_row_h();
         fontnum_t font = (n <= 3) ? MEDIUM : SMALL;
         for (int axis = 0; axis < n; axis++) {
-            int y = DRO_Y + axis * rh;
-            if (selected(axis)) {
-                canvas.fillRoundRect(MARGIN - 4, y, 240 - 2 * (MARGIN - 4), rh - 3, 6, TFT_DARKGREEN);
+            int  y   = DRO_Y + axis * rh;
+            bool sel = selected(axis);
+            int  h   = rh - 4;
+            if (sel) {
+                canvas.fillRoundRect(MARGIN - 4, y, 240 - 2 * (MARGIN - 4), h, 8, ACCENT_DK);
+                canvas.fillRoundRect(MARGIN - 4, y + 6, 3, h - 12, 1, ACCENT);
             }
-            DRO dro(MARGIN, y, 240 - 2 * MARGIN, rh - 3, font, rh);
-            dro.draw(axis, _dist_index[axis], selected(axis));
+            int ym = y + h / 2 + 2;
+            text(axisNumToCStr(axis), MARGIN + 6, ym, sel ? ACCENT : MUTED, font, middle_left);
+            fancyNumber(myAxes[axis], num_digits(), sel ? _dist_index[axis] : -1, 240 - MARGIN - 4, ym, sel ? TEXT : MUTED, HILITE, font);
         }
     }
 
     void drawAxisButtons() {
+        using namespace theme;
         int n = num_axes();
         for (int i = 0; i < n; i++) {
             bool sel = selected(i);
             int  x   = button_x(i, n);
-            canvas.fillRoundRect(x, AXIS_Y, button_w(n), AXIS_H, 6, sel ? GREEN : DARKGREY);
-            text(axisNumToCStr(i), x + button_w(n) / 2, AXIS_Y + AXIS_H / 2 + 1, sel ? BLACK : WHITE, SMALL, middle_center);
+            canvas.fillRoundRect(x, AXIS_Y, button_w(n), AXIS_H, 8, sel ? ACCENT : SURFACE);
+            text(axisNumToCStr(i), x + button_w(n) / 2, AXIS_Y + AXIS_H / 2 + 1, sel ? BG : TEXT, SMALL, middle_center);
         }
     }
 
     void drawStepButtons() {
+        using namespace theme;
         int cur = _dist_index[first_selected()];
         for (int i = 0; i < N_STEPS; i++) {
             int  idx = step_index(i);
             bool sel = (idx == cur);
             int  x   = button_x(i, N_STEPS);
+            int  w   = button_w(N_STEPS);
+            canvas.fillRoundRect(x, STEP_Y, w, STEP_H, 8, sel ? ACCENT_DK : SURFACE);
             if (sel) {
-                canvas.fillRoundRect(x, STEP_Y, button_w(N_STEPS), STEP_H, 6, BLUE);
-            } else {
-                canvas.drawRoundRect(x, STEP_Y, button_w(N_STEPS), STEP_H, 6, BLUE);
+                canvas.drawRoundRect(x, STEP_Y, w, STEP_H, 8, ACCENT);
             }
-            text(step_label(idx), x + button_w(N_STEPS) / 2, STEP_Y + STEP_H / 2 + 1, WHITE, TINY, middle_center);
+            text(step_label(idx), x + w / 2, STEP_Y + STEP_H / 2 + 1, sel ? ACCENT : MUTED, TINY, middle_center);
         }
     }
 
@@ -358,10 +369,10 @@ public:
         if (state != Jog && _cancelling) {
             _cancelling = false;
         }
-        drawBackground(BLACK);
+        drawBackground(theme::BG);
         drawTopBar();
         if (_cancelling || _cancel_held) {
-            centered_text("Jog canceled", 110, RED, MEDIUM);
+            centered_text("Jog canceled", 110, theme::ERR, MEDIUM);
         } else {
             drawDROs();
             drawAxisButtons();
