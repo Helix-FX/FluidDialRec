@@ -47,9 +47,9 @@ void jog_toggle_mode();
 // the green button toggles between the two jogging behaviors
 #ifndef USE_M5
 static const char* jog_help_lines[] = {
-    "Achse tippen: auswählen",
-    "Achse halten: mehrere",
-    "Schritt tippen: Schrittweite",
+    "Achse antippen: auswählen",
+    "Schritt antippen: wechseln",
+    "Drehrad: verfahren",
     NULL,
 };
 #endif
@@ -268,19 +268,20 @@ public:
 
 #ifdef CYD_FLAT_BAR
     // ---------------- CYD layout (240x276 content, flat action bar below) ----------------
-    // Status bar | big active coordinate | other axes | axis buttons | step buttons
-    static const int MARGIN  = 10;
+    // Deliberately simple: three full-width axis rows (tap = select) and one big
+    // step button (tap = next step size). Every target is at least 48 px tall.
+    // Selection happens on touch-down, so a shaky resistive tap still counts.
+    static const int MARGIN  = 8;
     static const int BAR_H   = 28;
-    static const int BIG_Y   = 34;   // label line of the active axis
-    static const int BIG_NUM = 80;   // vertical center of the big number
-    static const int CHIP_Y  = 110;
-    static const int CHIP_H  = 30;
-    static const int AXIS_Y  = 152;
-    static const int AXIS_H  = 42;
-    static const int STEP_Y  = 206;
-    static const int STEP_H  = 38;
-    static const int N_STEPS = 4;
+    static const int ROWS_Y  = 34;
+    static const int ROWS_H  = 186;  // all axis rows together
+    static const int STEP_Y  = 226;
+    static const int STEP_H  = 46;
     static const int GAP     = 6;
+    static const int N_STEPS = 4;
+
+    int row_h() { return (ROWS_H - (num_axes() - 1) * GAP) / num_axes(); }
+    int row_y(int axis) { return ROWS_Y + axis * (row_h() + GAP); }
 
     int step_index(int i) {  // four step sizes around the display resolution
         int idx = num_digits() - 2 + i;
@@ -311,24 +312,15 @@ public:
         unselect_all();
         select(axis);
     }
-    void set_selected_dist(int idx) {
+    void next_step() {  // cycle through the four step sizes, for the selected axis
+        int axis = first_selected();
+        int cur  = _dist_index[axis];
+        int i    = 0;
+        while (i < N_STEPS && step_index(i) != cur) i++;
+        i = (i + 1) % N_STEPS;  // unknown value -> first step
         for (int a = 0; a < num_axes(); a++) {
-            if (selected(a)) set_dist_index(a, idx);
+            if (selected(a)) set_dist_index(a, step_index(i));
         }
-    }
-    int button_w(int n) { return (240 - 2 * MARGIN - (n - 1) * GAP) / n; }
-    int button_x(int i, int n) { return MARGIN + i * (button_w(n) + GAP); }
-    int hit_index(int x, int n) {
-        int i = (x - MARGIN + GAP / 2) / (button_w(n) + GAP);
-        return (i >= 0 && i < n) ? i : -1;
-    }
-    // Axes shown as small chips (all except the big one)
-    int chip_axes(int* list) {
-        int big = first_selected(), k = 0;
-        for (int a = 0; a < num_axes(); a++) {
-            if (a != big) list[k++] = a;
-        }
-        return k;
     }
 
     void drawTopBar() {
@@ -338,72 +330,31 @@ public:
         canvas.drawFastHLine(0, BAR_H, 240, SURFACE_HI);
     }
 
-    void drawBigAxis() {
+    void drawRows() {
         using namespace theme;
-        int big = first_selected();
-        std::string label(axisNumToCStr(big));
-        for (int a = 0; a < num_axes(); a++) {
-            if (a != big && selected(a)) {
-                label += "+";
-                label += axisNumToCStr(a);
-            }
-        }
-        text(label.c_str(), MARGIN, BIG_Y + 10, ACCENT, SMALL, middle_left);
-        std::string step("Schritt ");
-        step += step_label(_dist_index[big]);
-        step += inInches ? " in" : " mm";
-        text(step.c_str(), 240 - MARGIN, BIG_Y + 10, MUTED, TINY, middle_right);
-        fancyNumber(myAxes[big], num_digits(), _dist_index[big], 240 - MARGIN, BIG_NUM, TEXT, HILITE, LARGE);
-    }
-
-    void drawChips() {
-        using namespace theme;
-        int list[6];
-        int k = chip_axes(list);
-        if (k == 0) return;
-        int cols = (k == 1) ? 1 : 2;
-        int rows = (k + cols - 1) / cols;
-        int ch   = (rows == 1) ? CHIP_H : (CHIP_H * 2 - GAP) / rows;
-        for (int j = 0; j < k; j++) {
-            int  axis = list[j];
-            int  w    = button_w(cols);
-            int  x    = button_x(j % cols, cols);
-            int  y    = CHIP_Y + (j / cols) * (ch + GAP);
-            bool sel  = selected(axis);
-            canvas.fillRoundRect(x, y, w, ch, 8, SURFACE);
+        int       n    = num_axes();
+        int       h    = row_h();
+        fontnum_t font = (h >= 54) ? LARGE : (h >= 40 ? MEDIUM : SMALL);
+        for (int axis = 0; axis < n; axis++) {
+            int  y   = row_y(axis);
+            bool sel = selected(axis);
+            canvas.fillRoundRect(MARGIN - 4, y, 240 - 2 * (MARGIN - 4), h, 10, sel ? ACCENT_DK : SURFACE);
             if (sel) {
-                canvas.drawRoundRect(x, y, w, ch, 8, ACCENT);
+                canvas.drawRoundRect(MARGIN - 4, y, 240 - 2 * (MARGIN - 4), h, 10, ACCENT);
             }
-            text(axisNumToCStr(axis), x + 10, y + ch / 2 + 1, sel ? ACCENT : MUTED, TINY, middle_left);
-            fancyNumber(myAxes[axis], num_digits(), -1, x + w - 8, y + ch / 2 + 1, TEXT, TEXT, TINY);
+            int ym = y + h / 2 + 2;
+            text(axisNumToCStr(axis), MARGIN + 8, ym, sel ? ACCENT : MUTED, font, middle_left);
+            fancyNumber(myAxes[axis], num_digits(), sel ? _dist_index[axis] : -1, 240 - MARGIN - 6, ym, sel ? TEXT : MUTED, HILITE, font);
         }
     }
 
-    void drawAxisButtons() {
+    void drawStepButton() {
         using namespace theme;
-        int n = num_axes();
-        for (int i = 0; i < n; i++) {
-            bool sel = selected(i);
-            int  x   = button_x(i, n);
-            canvas.fillRoundRect(x, AXIS_Y, button_w(n), AXIS_H, 10, sel ? ACCENT : SURFACE);
-            text(axisNumToCStr(i), x + button_w(n) / 2, AXIS_Y + AXIS_H / 2 + 1, sel ? BG : TEXT, SMALL, middle_center);
-        }
-    }
-
-    void drawStepButtons() {
-        using namespace theme;
-        int cur = _dist_index[first_selected()];
-        for (int i = 0; i < N_STEPS; i++) {
-            int  idx = step_index(i);
-            bool sel = (idx == cur);
-            int  x   = button_x(i, N_STEPS);
-            int  w   = button_w(N_STEPS);
-            canvas.fillRoundRect(x, STEP_Y, w, STEP_H, 10, sel ? ACCENT_DK : SURFACE);
-            if (sel) {
-                canvas.drawRoundRect(x, STEP_Y, w, STEP_H, 10, ACCENT);
-            }
-            text(step_label(idx), x + w / 2, STEP_Y + STEP_H / 2 + 1, sel ? ACCENT : MUTED, TINY, middle_center);
-        }
+        canvas.fillRoundRect(MARGIN - 4, STEP_Y, 240 - 2 * (MARGIN - 4), STEP_H, 10, SURFACE);
+        text("Schritt", MARGIN + 8, STEP_Y + STEP_H / 2 + 1, MUTED, SMALL, middle_left);
+        std::string v(step_label(_dist_index[first_selected()]));
+        v += inInches ? " in" : " mm";
+        text(v.c_str(), 240 - MARGIN - 6, STEP_Y + STEP_H / 2 + 1, HILITE, MEDIUM, middle_right);
     }
 
     void reDisplay() {
@@ -415,10 +366,8 @@ public:
         if (_cancelling || _cancel_held) {
             centered_text("Jog abgebrochen", 120, theme::ERR, SMALL);
         } else {
-            drawBigAxis();
-            drawChips();
-            drawAxisButtons();
-            drawStepButtons();
+            drawRows();
+            drawStepButton();
         }
         if (state == Jog) {
             drawButtonLegends("Stopp", "", "");
@@ -432,62 +381,48 @@ public:
         refreshDisplay();
     }
 
-    void onTouchClick() {
-        if (state == Jog || _cancelling || _cancel_held) {
+    // Act on touch-down: big targets, no need for a clean "click"
+    void onTouchPress() {
+        if (state == Jog) {
+            _cancel_held = true;
+            cancel_jog();
+            reDisplay();
             return;
         }
-        int x = touchX, y = touchY;
+        if (_cancelling || _cancel_held) {
+            return;
+        }
+        int y = touchY;
         if (y < BAR_H) {  // status bar: jog mode / help
             push_scene(&jogHelpScene);
             return;
         }
-        int n = num_axes();
-        if (y >= CHIP_Y && y < CHIP_Y + 2 * CHIP_H) {  // tap a small axis chip
-            int list[6];
-            int k    = chip_axes(list);
-            int cols = (k == 1) ? 1 : 2;
-            int rows = (k + cols - 1) / cols;
-            int ch   = (rows == 1) ? CHIP_H : (CHIP_H * 2 - GAP) / rows;
-            int c    = hit_index(x, cols);
-            int r    = (y - CHIP_Y) / (ch + GAP);
-            int j    = r * cols + c;
-            if (c >= 0 && j >= 0 && j < k) {
-                select_only(list[j]);
+        if (y >= ROWS_Y && y < ROWS_Y + ROWS_H) {
+            int axis = (y - ROWS_Y) / (row_h() + GAP);
+            if (axis >= 0 && axis < num_axes()) {
+                select_only(axis);
                 reDisplay();
             }
             return;
         }
-        if (y >= AXIS_Y - 3 && y < AXIS_Y + AXIS_H + 3) {
-            int i = hit_index(x, n);
-            if (i >= 0) {
-                select_only(i);
-                reDisplay();
-            }
-            return;
-        }
-        if (y >= STEP_Y - 3 && y < STEP_Y + STEP_H + 3) {
-            int i = hit_index(x, N_STEPS);
-            if (i >= 0) {
-                set_selected_dist(step_index(i));
-                reDisplay();
-            }
+        if (y >= STEP_Y - GAP) {
+            next_step();
+            reDisplay();
             return;
         }
     }
-    void onTouchHold() {
-        // Hold an axis button to add/remove it from a multi-axis selection
-        int n = num_axes();
-        if (touchY >= AXIS_Y - 3 && touchY < AXIS_Y + AXIS_H + 3) {
-            int axis = hit_index(touchX, n);
-            if (axis < 0) return;
-            if (selected(axis) && !only(axis)) {
-                unselect(axis);
-            } else {
-                select(axis);
-            }
+    void onTouchRelease() {
+        if (_cancel_held) {
+            _cancel_held = false;
             reDisplay();
         }
     }
+    void onTouchClick() {}
+    void onTouchHold() {}
+    // No swipe actions: a shaky press on the resistive panel must not leave the screen
+    void onLeftFlick() override {}
+    void onRightFlick() override {}
+
     void onRedButtonPress() {
         if (state == Jog) {
             cancel_jog();
@@ -686,6 +621,7 @@ public:
         reDisplay();
     }
 
+#ifndef CYD_FLAT_BAR
     void onTouchPress() {
         if (state == Jog) {
             _cancel_held = true;
@@ -698,6 +634,7 @@ public:
         _cancel_held = false;
         reDisplay();
     }
+#endif
 
 #ifndef CYD_FLAT_BAR
     void onTouchClick() {
@@ -763,9 +700,11 @@ public:
     }
 #endif
 
+#ifndef CYD_FLAT_BAR
     void onRightFlick() override {
         activate_scene(&fileSelectScene);
     }
+#endif
 
     void onDialButtonPress() {
         zero_axes();
