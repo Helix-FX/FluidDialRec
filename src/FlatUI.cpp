@@ -123,9 +123,9 @@ namespace ui {
     void tile(int x, int y, int w, int h, const char* label, icon_t ic, uint16_t accent, bool enabled, bool selected) {
         card(x, y, w, h, selected);
         int r = (h - 16) / 2;
-        if (r > 18) r = 18;
-        iconBadge(x + 10 + r, y + h / 2, r, ic, accent, enabled);
-        int tx = x + 10 + 2 * r + 8;
+        if (r > 15) r = 15;
+        iconBadge(x + 8 + r, y + h / 2, r, ic, accent, enabled);
+        int tx = x + 8 + 2 * r + 7;
         auto_text(label, tx, y + h / 2 + 1, w - (tx - x) - 6, enabled ? theme::TEXT : theme::MUTED, TINY, middle_left, false);
     }
 
