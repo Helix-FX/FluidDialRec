@@ -10,6 +10,10 @@
 #    include "Scene.h"
 extern const GFXfont* font[];
 static std::string bar_label[3];  // red, orange(dial), green
+static bool        bar_auto_back = false;
+bool               barAutoBack() {
+    return bar_auto_back;
+}
 static void        clear_bar_labels() {
     for (auto& l : bar_label) {
         l.clear();
@@ -273,6 +277,7 @@ static int side_button_line() {
 #ifdef CYD_FLAT_BAR
 void drawButtonLegends(const char* red, const char* green, const char* orange) {
     bar_label[0] = red ? red : "";
+
     bar_label[1] = orange ? orange : "";
     bar_label[2] = green ? green : "";
 }
@@ -289,6 +294,14 @@ static void drawActionBar() {
     bool show = !current_scene || current_scene->showButtons();
     if (!show) {
         for (auto& l : bar_label) l.clear();
+    }
+    // Every sub-screen gets a back button: an empty red cell becomes "Zurück"
+    if (bar_auto_back && bar_label[0] == "< Zurück") {
+        bar_label[0].clear();
+    }
+    bar_auto_back = show && bar_label[0].empty() && parent_scene() != nullptr;
+    if (bar_auto_back) {
+        bar_label[0] = "< Zurück";
     }
     if (!bar_force && bar_drawn[0] == bar_label[0] && bar_drawn[1] == bar_label[1] && bar_drawn[2] == bar_label[2]) {
         return;

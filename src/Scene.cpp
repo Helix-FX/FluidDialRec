@@ -66,9 +66,20 @@ bool touchIsCenter() {
     return (ctr.x * ctr.x + ctr.y * ctr.y) < (center_radius * center_radius);
 }
 
+#ifdef CYD_FLAT_BAR
+bool barAutoBack();
+#endif
 void dispatch_button(bool pressed, int button) {
     switch (button) {
         case 0:
+#ifdef CYD_FLAT_BAR
+            if (barAutoBack()) {
+                if (pressed) {
+                    pop_scene();
+                }
+                break;
+            }
+#endif
             if (pressed) {
                 current_scene->onRedButtonPress();
             } else {
