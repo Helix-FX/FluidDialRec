@@ -11,7 +11,7 @@ extern const GFXfont* font[];
 
 namespace ui {
     void header(const char* title) {
-        text(title, MARGIN + 2, HEADER_H / 2, theme::TEXT, SMALL, middle_left);
+        text(title, MARGIN + 26, HEADER_H / 2, theme::TEXT, SMALL, middle_left);
         uint16_t    fg, bg;
         const char* label = state_label_de();
         state_colors(fg, bg);
@@ -114,19 +114,20 @@ namespace ui {
     void iconBadge(int cx, int cy, int r, icon_t ic, uint16_t color, bool enabled) {
         canvas.fillCircle(cx, cy, r, enabled ? color : theme::SURFACE_HI);
         // The gear's inner hole is punched out in the badge color
-        icon(cx, cy, r * 9 / 20, ic, enabled ? theme::BG : theme::MUTED);
+        icon(cx, cy, r * 3 / 5, ic, enabled ? theme::BG : theme::MUTED);
         if (ic == ICON_GEAR) {
             canvas.fillCircle(cx, cy, r / 6 + 1, enabled ? color : theme::SURFACE_HI);
         }
     }
 
     void tile(int x, int y, int w, int h, const char* label, icon_t ic, uint16_t accent, bool enabled, bool selected) {
+        // Stacked: badge on top, label centered below (labels need ~80 px)
         card(x, y, w, h, selected);
-        int r = (h - 16) / 2;
-        if (r > 15) r = 15;
-        iconBadge(x + 8 + r, y + h / 2, r, ic, accent, enabled);
-        int tx = x + 8 + 2 * r + 7;
-        auto_text(label, tx, y + h / 2 + 1, w - (tx - x) - 6, enabled ? theme::TEXT : theme::MUTED, TINY, middle_left, false);
+        int r = (h - 26) / 2;
+        if (r > 16) r = 16;
+        if (r < 10) r = 10;
+        iconBadge(x + w / 2, y + 4 + r, r, ic, accent, enabled);
+        text(label, x + w / 2, y + h - 10, enabled ? theme::TEXT : theme::MUTED, TINY, middle_center);
     }
 
     void row(int x, int y, int w, int h, const char* label, const char* value, bool selected, bool chevron) {

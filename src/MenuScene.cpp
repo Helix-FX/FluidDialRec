@@ -91,18 +91,19 @@ static const uint16_t tile_color[]  = { ui::C_BLUE, ui::C_TEAL,   ui::C_GREEN,  
 
 class MenuScene : public Menu {
     static const int COLS   = 2;
-    static const int GRID_Y = ui::HEADER_H + 6;
-    static const int GRID_B = 270;
+    static const int GRID_Y = ui::HEADER_H + 2;
+    static const int GRID_B = 272;
+    static const int TGAP   = 6;
     int              _pressed = -1;
 
     int rows() { return (num_items() + COLS - 1) / COLS; }
-    int tile_w() { return (CANVAS_W - 2 * ui::MARGIN - (COLS - 1) * ui::GAP) / COLS; }
-    int tile_h() { return (GRID_B - GRID_Y - (rows() - 1) * ui::GAP) / rows(); }
+    int tile_w() { return (CANVAS_W - 2 * ui::MARGIN - (COLS - 1) * TGAP) / COLS; }
+    int tile_h() { return (GRID_B - GRID_Y - (rows() - 1) * TGAP) / rows(); }
 
     int itemAt(int x, int y) {
         if (y < GRID_Y || y >= GRID_B) return -1;
-        int c = (x - ui::MARGIN) / (tile_w() + ui::GAP);
-        int r = (y - GRID_Y) / (tile_h() + ui::GAP);
+        int c = (x - ui::MARGIN) / (tile_w() + TGAP);
+        int r = (y - GRID_Y) / (tile_h() + TGAP);
         if (c < 0) c = 0;
         if (c >= COLS) c = COLS - 1;
         int i = r * COLS + c;
@@ -136,8 +137,8 @@ public:
         background();
         ui::header("LowRider");
         for (int i = 0; i < num_items(); ++i) {
-            int x = ui::MARGIN + (i % COLS) * (tile_w() + ui::GAP);
-            int y = GRID_Y + (i / COLS) * (tile_h() + ui::GAP);
+            int x = ui::MARGIN + (i % COLS) * (tile_w() + TGAP);
+            int y = GRID_Y + (i / COLS) * (tile_h() + TGAP);
             ui::tile(x, y, tile_w(), tile_h(), tile_label[i], tile_icon[i], tile_color[i], _items[i]->enabled(), i == _selected);
         }
         drawButtonLegends("", "", _items[_selected]->enabled() ? "Öffnen" : "");
