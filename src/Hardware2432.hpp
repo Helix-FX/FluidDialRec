@@ -1,4 +1,13 @@
-#ifdef PIBOT_PENDANT
+#if defined(LR4_PENDANT)
+
+// LR4 Bedienteil (ESP32-WROOM-32 DevKit): FluidNC über UART2 auf GPIO 16/17,
+// USB-Seriell (UART0) bleibt für Debug-Ausgaben frei.
+
+constexpr static const int PND_RX_FNC_TX_PIN = GPIO_NUM_16;
+constexpr static const int PND_TX_FNC_RX_PIN = GPIO_NUM_17;
+constexpr static const int FNC_UART_NUM      = 2;
+
+#elif defined(PIBOT_PENDANT)
 
 // PiBot Pendant V4 routes the FluidNC UART through UART0 on
 // GPIO 1/3. Backlight stays on GPIO 21 (set via setBacklightPin).

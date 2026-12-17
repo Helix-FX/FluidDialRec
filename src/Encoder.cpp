@@ -38,6 +38,20 @@ static void IRAM_ATTR encoder_isr() {
     }
     encoder_state = next_state;
 }
+
+static int              encoder2_a_pin = -1;
+static int              encoder2_b_pin = -1;
+static volatile uint8_t encoder2_state = 0;
+
+static void IRAM_ATTR encoder2_isr() {
+    uint8_t next_state = (digitalRead(encoder2_a_pin) << 1) | digitalRead(encoder2_b_pin);
+    int8_t  step       = quadrature_lut[(encoder2_state << 2) | next_state];
+    if (step) {
+        encoder_count += step;
+        encoder_last_event_us = micros();
+    }
+    encoder2_state = next_state;
+}
 #else
 bool pcnt_ready = false;
 #endif
@@ -98,6 +112,11 @@ int16_t get_encoder() {
     return count;
 }
 
+void init_encoder2(int a_pin, int b_pin) {
+    (void)a_pin;
+    (void)b_pin;
+}
+
 uint32_t encoder_event_us() {
     // PCNT has no per-pulse ISR; fall back to call time.
     return micros();
@@ -115,6 +134,19 @@ void init_encoder(int a_pin, int b_pin) {
 
     attachInterrupt(digitalPinToInterrupt(encoder_a_pin), encoder_isr, CHANGE);
     attachInterrupt(digitalPinToInterrupt(encoder_b_pin), encoder_isr, CHANGE);
+}
+
+void init_encoder2(int a_pin, int b_pin) {
+    encoder2_a_pin = a_pin;
+    encoder2_b_pin = b_pin;
+
+    pinMode(encoder2_a_pin, INPUT_PULLUP);
+    pinMode(encoder2_b_pin, INPUT_PULLUP);
+
+    encoder2_state = (digitalRead(encoder2_a_pin) << 1) | digitalRead(encoder2_b_pin);
+
+    attachInterrupt(digitalPinToInterrupt(encoder2_a_pin), encoder2_isr, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(encoder2_b_pin), encoder2_isr, CHANGE);
 }
 
 int16_t get_encoder() {

@@ -28,8 +28,9 @@
 // CYD that is supposed to control battery charging, cutting the
 // traces that connect it to the battery circuit and running a wire
 // over to the photoresistor.
-#ifdef PIBOT_PENDANT
+#if defined(PIBOT_PENDANT) || defined(LR4_PENDANT)
 // PiBot uses GPIO 34 for the band switch, not a lockout input.
+// LR4 has no lockout switch.
 int lockout_pin = -1;
 #else
 int lockout_pin = GPIO_NUM_34;
@@ -98,11 +99,21 @@ static void   init_bus() {
       cfg.use_lock   = true;
 
       cfg.dma_channel = SPI_DMA_CH_AUTO;
+#ifdef LR4_PENDANT
+      // LR4: 2,4" ST7789-Modul an VSPI, nur schreibend (kein MISO)
+      cfg.freq_write  = 27000000;  // lange Kabel im Testaufbau
+      cfg.spi_host    = VSPI_HOST;
+      cfg.pin_mosi    = GPIO_NUM_23;
+      cfg.pin_miso    = -1;
+      cfg.pin_sclk    = GPIO_NUM_18;
+      cfg.pin_dc      = GPIO_NUM_32;
+#else
       cfg.spi_host    = HSPI_HOST;
       cfg.pin_mosi    = GPIO_NUM_13;
       cfg.pin_miso    = GPIO_NUM_12;
       cfg.pin_sclk    = GPIO_NUM_14;
       cfg.pin_dc      = GPIO_NUM_2;
+#endif
       cfg.spi_mode    = 0;
       cfg.spi_3wire   = false;
 
@@ -139,7 +150,14 @@ static void init_panel_st7789() {
     p.bus(&bus);
 
     auto cfg            = p.config();
+#ifdef LR4_PENDANT
+    cfg.pin_cs          = GPIO_NUM_19;
+    cfg.pin_rst         = -1;     // RES fest an 3V3 (oder an EN)
+    cfg.readable        = false;  // kein MISO
+    cfg.invert          = false;
+#else
     cfg.pin_cs          = GPIO_NUM_15;
+#endif
     cfg.offset_rotation = base_rotation;
     cfg.bus_shared      = false;
 #ifdef PIBOT_PENDANT
@@ -147,7 +165,10 @@ static void init_panel_st7789() {
 #endif
     p.config(cfg);
 
+#ifndef LR4_PENDANT
+    // LR4: BLK fest an 3V3, GPIO 21 gehört dem Handrad
     p.light(&light);
+#endif
 
     display.setPanel(&p);
 }
@@ -303,6 +324,33 @@ void init_resistive_cyd() {
 #    endif
 }
 #endif  // RESISTIVE_CYD
+
+#ifdef LR4_PENDANT
+// LR4 Bedienteil: Tasten gegen GND, mehrere Tasten können dieselbe Funktion haben.
+//   green (Auswählen / Start / Halt-Weiter): Encoder-Druck GPIO 33, Start GPIO 25, Pause GPIO 26
+//   dial  (Zurück):                         KO GPIO 4
+//   red   (Stopp / Abbrechen):              Stopp GPIO 27
+struct lr4_button_t {
+    int pin;
+    int button;  // 0 = red, 1 = dial, 2 = green
+    int last;
+};
+static lr4_button_t lr4_buttons[] = {
+    { GPIO_NUM_33, 2, -1 },
+    { GPIO_NUM_25, 2, -1 },
+    { GPIO_NUM_26, 2, -1 },
+    { GPIO_NUM_4, 1, -1 },
+    { GPIO_NUM_27, 0, -1 },
+};
+
+void init_lr4() {
+    enc_a = GPIO_NUM_13;  // EC11 am Display-Modul
+    enc_b = GPIO_NUM_14;
+    for (auto& b : lr4_buttons) {
+        pinMode(b.pin, INPUT_PULLUP);
+    }
+}
+#endif
 
 bool round_display = false;
 
@@ -471,6 +519,14 @@ void init_hardware() {
 
     init_light();
     init_bus();
+#ifdef LR4_PENDANT
+    // Das Display braucht nach dem Einschalten etwas Zeit
+    delay(400);
+    init_panel_st7789();
+    display.init();
+    init_lr4();
+    layout_num = 7;  // quer, Bild links, Tastenleiste rechts (Seite des Drehknopfs)
+#else
     // or ... 0x04, 1, 3) == 0x0
     if (read_panel_reg(&bus, GPIO_NUM_15, 0xda, 0, 1) == 0x0) {
         dbg_printf("ILI9341 panel\n");
@@ -482,6 +538,7 @@ void init_hardware() {
     display.init();
 
     choose_board();
+#endif
 
     nvs_get_i32(hw_nvs, "layout", &layout_num);
 
@@ -490,6 +547,9 @@ void init_hardware() {
     touch.begin(&display);
 
     init_encoder(enc_a, enc_b);
+#ifdef LR4_PENDANT
+    init_encoder2(GPIO_NUM_21, GPIO_NUM_22);  // Handrad, zählt auf denselben Zähler
+#endif
 #ifdef USE_WIFI
     if (wifi_use_uart_mode()) {
         init_fnc_uart(FNC_UART_NUM, PND_TX_FNC_RX_PIN, PND_RX_FNC_TX_PIN);
@@ -568,6 +628,22 @@ void system_background() {
 
 
 bool switch_button_touched(bool& pressed, int& button) {
+#ifdef LR4_PENDANT
+    for (auto& b : lr4_buttons) {
+        int state = digitalRead(b.pin);
+        if (b.last == -1) {  // Ruhezustand beim ersten Lesen merken
+            b.last = state;
+            continue;
+        }
+        if (state != b.last) {
+            b.last  = state;
+            button  = b.button;
+            pressed = !state;
+            return true;
+        }
+    }
+    return false;
+#endif
     static int last_red    = -1;
     static int last_green  = -1;
     static int last_dial   = -1;
@@ -617,7 +693,7 @@ bool    touch_debounce = false;
 int32_t touch_timeout  = 0;
 
 bool ui_locked(bool redrawButtonsFlag) {
-    bool locked = digitalRead(lockout_pin);
+    bool locked = lockout_pin >= 0 && digitalRead(lockout_pin);
     if ((int)locked != last_locked) {
         last_locked = locked;
         if (redrawButtonsFlag && current_scene && current_scene->showButtons()) {

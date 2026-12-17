@@ -101,7 +101,12 @@ void PieMenu::onTouchFlick() {
     }
 }
 void PieMenu::onDialButtonPress() {
+#ifdef LR4_PENDANT
+    // LR4: Encoder-Druck (green) wählt aus, die KO-Taste (dial) ist "Zurück"
+    pop_scene();
+#else
     invoke();
+#endif
 }
 void PieMenu::onGreenButtonPress() {
     invoke();
